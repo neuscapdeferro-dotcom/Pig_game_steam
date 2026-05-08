@@ -45,28 +45,20 @@ def decidir_guanyador(punts_jugador, punts_ordinador):
 def inicialitzar_estat():
     if "punts_jugador" not in st.session_state:
         st.session_state.punts_jugador = 0
-
     if "punts_ordinador" not in st.session_state:
         st.session_state.punts_ordinador = 0
-
     if "puntuacio_ronda_jugador" not in st.session_state:
         st.session_state.puntuacio_ronda_jugador = 0
-
     if "numero_ronda" not in st.session_state:
         st.session_state.numero_ronda = 1
-
     if "missatge" not in st.session_state:
         st.session_state.missatge = "Comença el joc! Tira el dau o acumula punts."
-
     if "ultima_tirada" not in st.session_state:
         st.session_state.ultima_tirada = None
-
     if "joc_acabat" not in st.session_state:
         st.session_state.joc_acabat = False
-
     if "guanyador" not in st.session_state:
         st.session_state.guanyador = "ningú"
-
     if "registre_ordinador" not in st.session_state:
         st.session_state.registre_ordinador = []
 
@@ -85,8 +77,7 @@ def reiniciar_joc():
 
 def torn_ordinador():
     puntuacio_ronda = 0
-    registre = []
-    registre.append("🤖 Torn de l'ordinador")
+    registre = ["🤖 Torn de l'ordinador"]
 
     while True:
         tirada = tirar_dau()
@@ -94,21 +85,18 @@ def torn_ordinador():
 
         if tirada == 1:
             registre.append("💥 L'ordinador ha tret un 1: perd tots els punts de la ronda.")
-            puntuacio_ronda = 0
+            break
+
+        puntuacio_ronda += tirada
+        registre.append(f"Puntuació de ronda de l'ordinador: {puntuacio_ronda}")
+
+        if puntuacio_ronda > 15:
+            st.session_state.punts_ordinador += puntuacio_ronda
+            registre.append(f"✅ L'ordinador acumula {puntuacio_ronda} punts.")
+            registre.append(f"Puntuació total actual de l'ordinador: {st.session_state.punts_ordinador}")
             break
         else:
-            puntuacio_ronda += tirada
-            registre.append(f"Puntuació de ronda de l'ordinador: {puntuacio_ronda}")
-
-            if puntuacio_ronda > 15:
-                st.session_state.punts_ordinador += puntuacio_ronda
-                registre.append(f"✅ L'ordinador acumula {puntuacio_ronda} punts.")
-                registre.append(
-                    f"Puntuació total actual de l'ordinador: {st.session_state.punts_ordinador}"
-                )
-                break
-            else:
-                registre.append("L'ordinador continua tirant...")
+            registre.append("L'ordinador continua tirant...")
 
     return registre
 
@@ -118,11 +106,44 @@ def comprovar_final():
         st.session_state.punts_jugador,
         st.session_state.punts_ordinador
     )
-
     st.session_state.guanyador = guanyador
 
     if guanyador != "ningú":
         st.session_state.joc_acabat = True
+
+
+def accio_tirar():
+    tirada = tirar_dau()
+    st.session_state.ultima_tirada = tirada
+
+    if tirada == 1:
+        st.session_state.puntuacio_ronda_jugador = 0
+        st.session_state.missatge = "💥 Has tret un 1: perds tots els punts de la ronda."
+
+        st.session_state.registre_ordinador = torn_ordinador()
+        st.session_state.numero_ronda += 1
+        comprovar_final()
+    else:
+        st.session_state.puntuacio_ronda_jugador += tirada
+        st.session_state.missatge = (
+            f"Has tret un {tirada}. "
+            f"Ara tens {st.session_state.puntuacio_ronda_jugador} punts de ronda."
+        )
+
+
+def accio_acumular():
+    if st.session_state.puntuacio_ronda_jugador == 0:
+        st.session_state.missatge = "Encara no tens punts de ronda per acumular. Primer has de tirar el dau."
+        return
+
+    punts_acumulats = st.session_state.puntuacio_ronda_jugador
+    st.session_state.punts_jugador += punts_acumulats
+    st.session_state.puntuacio_ronda_jugador = 0
+    st.session_state.missatge = f"✅ Has acumulat {punts_acumulats} punts."
+
+    st.session_state.registre_ordinador = torn_ordinador()
+    st.session_state.numero_ronda += 1
+    comprovar_final()
 
 
 st.set_page_config(
@@ -136,6 +157,27 @@ inicialitzar_estat()
 st.title("🐷🎲 Pig Game")
 st.subheader("Jugador vs Ordinador")
 st.write(f"Objectiu: arribar a **{PUNTUACIO_OBJECTIU} punts**.")
+
+st.divider()
+
+# Els botons es processen abans de mostrar marcador i missatges.
+# Així l'efecte del clic es veu immediatament.
+col_tira, col_acumula, col_reinicia = st.columns(3)
+
+with col_tira:
+    if st.button("🎲 Tirar dau", disabled=st.session_state.joc_acabat):
+        accio_tirar()
+        st.rerun()
+
+with col_acumula:
+    if st.button("💰 Acumular", disabled=st.session_state.joc_acabat):
+        accio_acumular()
+        st.rerun()
+
+with col_reinicia:
+    if st.button("🔄 Reiniciar joc"):
+        reiniciar_joc()
+        st.rerun()
 
 st.divider()
 
@@ -161,57 +203,6 @@ if st.session_state.ultima_tirada is not None:
 
 st.write(f"**Puntuació de la ronda del jugador:** {st.session_state.puntuacio_ronda_jugador}")
 
-st.divider()
-
-col_tira, col_acumula, col_reinicia = st.columns(3)
-
-with col_tira:
-    tirar = st.button("🎲 Tirar dau", disabled=st.session_state.joc_acabat)
-
-with col_acumula:
-    acumular = st.button("💰 Acumular", disabled=st.session_state.joc_acabat)
-
-with col_reinicia:
-    reiniciar = st.button("🔄 Reiniciar joc")
-
-if reiniciar:
-    reiniciar_joc()
-    st.rerun()
-
-if tirar:
-    tirada = tirar_dau()
-    st.session_state.ultima_tirada = tirada
-
-    if tirada == 1:
-        st.session_state.puntuacio_ronda_jugador = 0
-        st.session_state.missatge = "💥 Has tret un 1: perds tots els punts de la ronda."
-
-        st.session_state.registre_ordinador = torn_ordinador()
-        st.session_state.numero_ronda += 1
-
-        comprovar_final()
-
-    else:
-        st.session_state.puntuacio_ronda_jugador += tirada
-        st.session_state.missatge = (
-            f"Has tret un {tirada}. "
-            f"Ara tens {st.session_state.puntuacio_ronda_jugador} punts de ronda."
-        )
-
-if acumular:
-    if st.session_state.puntuacio_ronda_jugador == 0:
-        st.session_state.missatge = "Encara no tens punts de ronda per acumular. Primer has de tirar el dau."
-    else:
-        punts_acumulats = st.session_state.puntuacio_ronda_jugador
-        st.session_state.punts_jugador += punts_acumulats
-        st.session_state.puntuacio_ronda_jugador = 0
-        st.session_state.missatge = f"✅ Has acumulat {punts_acumulats} punts."
-
-        st.session_state.registre_ordinador = torn_ordinador()
-        st.session_state.numero_ronda += 1
-
-        comprovar_final()
-
 if st.session_state.registre_ordinador:
     with st.expander("Veure últim torn de l'ordinador", expanded=True):
         for linia in st.session_state.registre_ordinador:
@@ -233,7 +224,6 @@ if st.session_state.joc_acabat:
         st.error("🤖 Guanya l'ORDINADOR.")
     elif st.session_state.guanyador == "empat":
         st.warning("🤝 Hi ha EMPAT.")
-
 else:
     with st.expander("📘 Regles del joc"):
         st.write("""
@@ -243,3 +233,4 @@ else:
         - Després del teu torn, juga l'ordinador.
         - Guanya qui arriba o supera primer els 100 punts després d'una ronda completa.
         """)
+
